@@ -16,7 +16,7 @@ export const Route = createFileRoute("/manga/$id")({
       context.queryClient.ensureQueryData(mangaQ(params.id)),
       context.queryClient.ensureQueryData(chQ(params.id)),
     ]);
-    return { title: m.title, desc: m.description.slice(0, 150) };
+    return { title: m.title, desc: m.description.slice(0, 150), cover: m.cover };
   },
   head: ({ loaderData }) => ({
     meta: [
@@ -26,6 +26,12 @@ export const Route = createFileRoute("/manga/$id")({
       { property: "og:description", content: loaderData?.desc || "Read on Ritxx Read" },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary" },
+      ...(loaderData?.cover?.startsWith("https://")
+        ? [
+            { property: "og:image", content: loaderData.cover },
+            { name: "twitter:image", content: loaderData.cover },
+          ]
+        : []),
     ],
   }),
   component: MangaPage,
@@ -37,19 +43,20 @@ function MangaPage() {
   const { data: chapters } = useSuspenseQuery(chQ(id));
   const cover = useQuery({ queryKey: ["al", "cover", m.anilistId], queryFn: () => anilistCover(Number(m.anilistId)), enabled: !!m.anilistId });
   const first = chapters[chapters.length - 1];
-  const saved = { id, title: m.title, cover: cover.data ?? null };
+  const coverSrc = m.cover ?? cover.data ?? null;
+  const saved = { id, title: m.title, cover: coverSrc };
   const inLib = useList("library").some((x) => x.id === id);
   const liked = useList("liked").some((x) => x.id === id);
   const last = useList<RecentRead>("recent").find((x) => x.id === id);
   useEffect(() => {
-    if (cover.data) sessionStorage.setItem(`rr-meta-${id}`, JSON.stringify(saved));
-  }, [cover.data]);
+    if (coverSrc) sessionStorage.setItem(`rr-meta-${id}`, JSON.stringify(saved));
+  }, [coverSrc, id, m.title]);
 
   return (
     <Shell>
       <div className="mx-auto max-w-6xl px-4 pt-8">
         <div className="grid gap-8 md:grid-cols-[220px_1fr]">
-          <div className="w-44 md:w-full"><Cover src={cover.data ?? null} title={m.title} /></div>
+          <div className="w-44 md:w-full"><Cover src={coverSrc} title={m.title} /></div>
           <div className="min-w-0">
             <h1 className="break-words font-display text-4xl leading-none md:text-5xl">{m.title}</h1>
             <p className="mt-2 text-sm text-muted-foreground">

@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chapterImageUrls, mangaDexJson } from "@/lib/mangadex-api";
+import { chapterImageUrls, mangaDexJson, mangaLanguageForCategory } from "@/lib/mangadex-api";
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("MangaDex reader requests", () => {
+  it("filters manga categories by Japanese, Korean, and Chinese origin", () => {
+    expect(mangaLanguageForCategory("manga")).toBe("ja");
+    expect(mangaLanguageForCategory("manhwa")).toBe("ko");
+    expect(mangaLanguageForCategory("manhua")).toBe("zh");
+  });
+
   it("falls back when the proxy stalls instead of hanging forever", async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn()

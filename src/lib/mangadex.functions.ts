@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { mangaDexJson as md, chapterImageUrls } from "./mangadex-api";
+import { mangaDexJson as md, chapterImageUrls, mangaLanguageForCategory } from "./mangadex-api";
 
 export type MangaCard = { id: string; title: string; cover: string | null; status?: string; year?: number | null };
 
@@ -28,12 +28,14 @@ function toCard(m: any): MangaCard {
 const RATINGS = "&contentRating[]=safe&contentRating[]=suggestive";
 
 export const searchManga = createServerFn({ method: "GET" })
-  .inputValidator((d: { q?: string; order?: string; limit?: number }) => z.object({ q: z.string().max(200).optional(), order: z.enum(["followedCount", "relevance", "latestUploadedChapter", "createdAt", "rating", "year"]).optional(), limit: z.number().int().min(1).max(100).optional() }).parse(d))
+  .inputValidator((d: { q?: string; order?: string; limit?: number; type?: "manga" | "manhwa" | "manhua" }) => z.object({ q: z.string().max(200).optional(), order: z.enum(["followedCount", "relevance", "latestUploadedChapter", "createdAt", "rating", "year"]).optional(), limit: z.number().int().min(1).max(100).optional(), type: z.enum(["manga", "manhwa", "manhua"]).optional() }).parse(d))
   .handler(async ({ data }) => {
     const q = data.q ? `&title=${encodeURIComponent(data.q)}` : "";
     const order = data.order ?? "followedCount";
+    const language = mangaLanguageForCategory(data.type);
+    const languageFilter = language ? `&originalLanguage[]=${language}` : "";
     const j = await md(
-      `/manga?limit=${data.limit ?? 24}${q}&includes[]=cover_art&availableTranslatedLanguage[]=en&order[${order}]=desc${RATINGS}`,
+      `/manga?limit=${data.limit ?? 24}${q}&includes[]=cover_art&availableTranslatedLanguage[]=en${languageFilter}&order[${order}]=desc${RATINGS}`,
     );
     return (j.data as any[]).map(toCard);
   });

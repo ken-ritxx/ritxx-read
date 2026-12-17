@@ -2,6 +2,18 @@ import { z } from "zod";
 
 const API = "https://api.mangadex.org";
 
+export type MangaCategory = "manga" | "manhwa" | "manhua";
+
+const ORIGINAL_LANGUAGE: Record<MangaCategory, string> = {
+  manga: "ja",
+  manhwa: "ko",
+  manhua: "zh",
+};
+
+export function mangaLanguageForCategory(category: MangaCategory | undefined) {
+  return category ? ORIGINAL_LANGUAGE[category] : null;
+}
+
 async function fetchJson(url: string, timeoutMs: number) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

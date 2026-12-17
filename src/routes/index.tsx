@@ -1,18 +1,18 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Shell } from "@/components/Shell";
-import { AlCard } from "@/components/AlCard";
-import { anilistList, alTitle, type AlManga } from "@/lib/anilist";
-import { findByAnilist } from "@/lib/mangadex.functions";
-
+import { MangaCard } from "@/components/MangaCard";
+import { Button } from "@/components/ui/button";
+import { searchManga, type MangaCard as MangaCardData } from "@/lib/mangadex.functions";
+import type { MangaType } from "@/lib/anilist";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Ritxx Read — Read Manga Online" },
-      { name: "description", content: "Read manga free on Ritxx Read. Trending picks from AniList, chapters from MangaDex." },
-      { property: "og:title", content: "Ritxx Read — Read Manga Online" },
-      { property: "og:description", content: "Trending manga from AniList, chapters from MangaDex." },
+      { title: "Explore Manga, Manhwa & Manhua — Ritxx Read" },
+      { name: "description", content: "Browse real MangaDex manga, manhwa and manhua, open manga pages and read available English chapters." },
+      { property: "og:title", content: "Explore Manga, Manhwa & Manhua — Ritxx Read" },
+      { property: "og:description", content: "Browse manga pages and available English chapters on Ritxx Read." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -21,60 +21,80 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const top = useQuery({ queryKey: ["al", "top"], queryFn: () => anilistList("SCORE_DESC", 12) });
-  const trending = useQuery({ queryKey: ["al", "trending"], queryFn: () => anilistList("TRENDING_DESC") });
-  const popular = useQuery({ queryKey: ["al", "popular"], queryFn: () => anilistList("POPULARITY_DESC", 12) });
-  const hero = trending.data?.find((m) => m.bannerImage);
+  const manga = useQuery({
+    queryKey: ["md", "catalog", "manga"],
+    queryFn: () => searchManga({ data: { type: "manga", limit: 12 } }),
+    retry: 1,
+  });
+  const manhwa = useQuery({
+    queryKey: ["md", "catalog", "manhwa"],
+    queryFn: () => searchManga({ data: { type: "manhwa", limit: 12 } }),
+    retry: 1,
+  });
+  const manhua = useQuery({
+    queryKey: ["md", "catalog", "manhua"],
+    queryFn: () => searchManga({ data: { type: "manhua", limit: 12 } }),
+    retry: 1,
+  });
+  const recent = useQuery({
+    queryKey: ["md", "catalog", "recent"],
+    queryFn: () => searchManga({ data: { order: "latestUploadedChapter", limit: 12 } }),
+    retry: 1,
+  });
 
   return (
     <Shell>
-      <section className="relative h-[380px] overflow-hidden border-b border-border">
-        {hero?.bannerImage && <img src={hero.bannerImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/60 to-transparent" />
-        <div className="relative mx-auto flex h-full max-w-7xl flex-col justify-end px-4 pb-10">
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-primary">#1 Trending on AniList</p>
-          <h1 className="mt-2 max-w-3xl font-display text-5xl leading-none md:text-7xl">
-            {hero ? alTitle(hero) : "Ritxx Read"}
-          </h1>
-          {hero && <div className="mt-6"><HeroBtn m={hero} /></div>}
+      <div className="mx-auto max-w-7xl space-y-10 px-4 pt-8">
+        <header className="border-b border-border pb-6">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Ritxx Read · MangaDex</p>
+          <h1 className="mt-2 font-display text-4xl">Explore manga</h1>
+          <p className="mt-2 text-sm text-muted-foreground">Manga, manhwa and manhua with English chapters available.</p>
+        </header>
+        <div className="space-y-12 pb-4">
+          <CatalogRow title="Manga" type="manga" data={manga.data} isPending={manga.isPending} isError={manga.isError} onRetry={manga.refetch} />
+          <CatalogRow title="Manhwa" type="manhwa" data={manhwa.data} isPending={manhwa.isPending} isError={manhwa.isError} onRetry={manhwa.refetch} />
+          <CatalogRow title="Manhua" type="manhua" data={manhua.data} isPending={manhua.isPending} isError={manhua.isError} onRetry={manhua.refetch} />
+          <CatalogRow title="Recently updated" data={recent.data} isPending={recent.isPending} isError={recent.isError} onRetry={recent.refetch} />
         </div>
-      </section>
-
-      <div className="mx-auto max-w-7xl space-y-12 px-4 pt-10">
-        <Row title="Trending Now">
-          {trending.data?.map((m) => <AlCard key={m.id} m={m} />) ?? <Skel n={12} />}
-        </Row>
-        <Row title="Top Rated">
-          {top.data?.map((m) => <AlCard key={m.id} m={m} />) ?? <Skel n={12} />}
-        </Row>
-        <Row title="All-Time Popular">
-          {popular.data?.map((m) => <AlCard key={m.id} m={m} />) ?? <Skel n={12} />}
-        </Row>
       </div>
     </Shell>
   );
 }
 
-function HeroBtn({ m }: { m: AlManga }) {
-  const nav = useNavigate();
-  return (
-    <button
-      className="rounded-md bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90"
-      onClick={async () => {
-        const id = await findByAnilist({ data: { title: m.title.romaji, alId: m.id } });
-        if (id) nav({ to: "/manga/$id", params: { id } });
-      }}
-    >
-      Read Now
-    </button>
-  );
-}
-
-function Row({ title, children }: { title: string; children: React.ReactNode }) {
+function CatalogRow({
+  title,
+  type,
+  data,
+  isPending,
+  isError,
+  onRetry,
+}: {
+  title: string;
+  type?: Exclude<MangaType, "">;
+  data: MangaCardData[] | undefined;
+  isPending: boolean;
+  isError: boolean;
+  onRetry: () => Promise<unknown>;
+}) {
+  const search = type ? { q: "", type } : { q: "" };
   return (
     <section>
-      <h2 className="mb-4 border-l-4 border-primary pl-3 font-display text-3xl tracking-wide">{title}</h2>
-      <div className="grid grid-cols-3 gap-4 sm:grid-cols-4 md:grid-cols-6">{children}</div>
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 className="border-l-4 border-primary pl-3 font-display text-3xl">{title}</h2>
+        <Link to="/search" search={search} className="shrink-0 text-sm text-primary hover:underline">Browse all</Link>
+      </div>
+      {isError ? (
+        <div className="flex flex-wrap items-center gap-3 border border-border p-4">
+          <p className="text-sm text-muted-foreground">Manga couldn’t load right now.</p>
+          <Button variant="outline" size="sm" onClick={() => void onRetry()}>Try again</Button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-6">
+          {data?.map((m) => <MangaCard key={m.id} manga={m} />)}
+          {isPending && <Skel n={12} />}
+          {!isPending && data?.length === 0 && <p className="col-span-full text-sm text-muted-foreground">No manga found.</p>}
+        </div>
+      )}
     </section>
   );
 }
