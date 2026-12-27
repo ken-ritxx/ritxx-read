@@ -6,7 +6,7 @@ This project was built with [Lovable](https://lovable.dev).
 
 **Live app**: https://ritxx-read.lovable.app
 
-## Build with Lovable
+## Build with Lovabl
 
 Continue developing this project in the [Lovable editor](https://lovable.dev/projects/a1b009a6-30e3-4102-8b5f-8e3553007013).
 
